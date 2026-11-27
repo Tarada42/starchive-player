@@ -218,23 +218,34 @@ fun PlayerScreen(
 
             // Progress + volume
             Column(modifier = Modifier.fillMaxWidth()) {
-                val current = positionMs.toFloat().coerceIn(0f, durationMs.toFloat().coerceAtLeast(1f))
-                Slider(
-                    value = current,
-                    onValueChange = { onSeek(it.toLong()) },
-                    valueRange = 0f..durationMs.toFloat().coerceAtLeast(0f),
-                    colors = androidx.compose.material3.SliderDefaults.colors(
-                        thumbColor = MaterialTheme.colorScheme.primary,
-                        activeTrackColor = MaterialTheme.colorScheme.primary,
-                        inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant,
-                    ),
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(formatTime(positionMs), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(formatTime(durationMs), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // A live stream has no duration and nothing to scrub: showing a slider here
+                // produced a draggable bar reading 0:05 / 0:00. Show a LIVE badge instead.
+                if (isLive) {
+                    Text(
+                        text = "● LIVE",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.align(Alignment.CenterHorizontally),
+                    )
+                } else {
+                    val current = positionMs.toFloat().coerceIn(0f, durationMs.toFloat().coerceAtLeast(1f))
+                    Slider(
+                        value = current,
+                        onValueChange = { onSeek(it.toLong()) },
+                        valueRange = 0f..durationMs.toFloat().coerceAtLeast(0f),
+                        colors = androidx.compose.material3.SliderDefaults.colors(
+                            thumbColor = MaterialTheme.colorScheme.primary,
+                            activeTrackColor = MaterialTheme.colorScheme.primary,
+                            inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+                        ),
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(formatTime(positionMs), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(formatTime(durationMs), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
 
                 Spacer(Modifier.height(16.dp))

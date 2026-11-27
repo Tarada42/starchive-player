@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lint>
+    <!--
+      The whole app deliberately targets Media3's unstable surface: MediaLibrarySession,
+      MediaBrowser browsing, custom SessionCommands and ForwardingPlayer overrides are all
+      marked @UnstableApi because the API can change between minor releases. We pin the
+      version and read the release notes on every bump; annotating ~36 individual call
+      sites across AppNav.kt and StArchiveWidgetProvider.kt buys nothing and conflicts
+      with in-flight work.
+    -->
+    <issue id="UnsafeOptInUsageError" severity="ignore" />
+
+    <!--
+      Android Auto voice search ("play dj_td on STArchive") is not implemented yet.
+      Declaring the MEDIA_PLAY_FROM_SEARCH filter without an onPlayFromSearch handler
+      would make the car advertise the app as voice-searchable and then do nothing,
+      which is worse than not advertising it. Remove this ignore when the handler lands.
+      Tracked in FEATURES-ROADMAP.md.
+    -->
+    <issue id="MissingIntentFilterForMediaSearch" severity="ignore" />
+</lint>

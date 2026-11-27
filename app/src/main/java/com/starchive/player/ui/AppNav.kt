@@ -293,6 +293,11 @@ fun AppNav(
     // MP3 stream and reusing the existing PlaybackManager playTrack path.
     val openLiveArtist by mainActivity?.openLiveArtist
         ?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(null) }
+    // Resolved during composition, not inside the effect below: reading a string through
+    // LocalContext would not follow a locale change and trips LocalContextGetResourceValueCall.
+    val liveNotificationTitle = openLiveArtist?.let { info ->
+        stringResource(R.string.live_notification_playing_title, info.displayName)
+    }
     LaunchedEffect(openLiveArtist) {
         val info = openLiveArtist ?: return@LaunchedEffect
         val artist = Artist(info.id, info.displayName, null, info.imageUrl)
@@ -300,7 +305,7 @@ fun AppNav(
             id = "live-${artist.id}",
             artistId = artist.id,
             artistName = artist.displayName,
-            title = context.getString(R.string.live_notification_playing_title, artist.displayName),
+            title = liveNotificationTitle ?: artist.displayName,
             url = viewModel.liveStreamUrlHigh(artist.id),
             thumbnailUrl = artist.bestImageUrl,
             dateMillis = System.currentTimeMillis(),

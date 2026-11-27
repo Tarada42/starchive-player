@@ -2,6 +2,7 @@ package com.starchive.player.playback
 
 import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 
 /**
  * Hides car "next / previous" and the spurious next icon that [COMMAND_SET_SPEED_AND_PITCH]
@@ -24,6 +25,7 @@ import androidx.media3.common.Player
  *
  * Archive playback keeps speed, skip, seek and every other command untouched.
  */
+@UnstableApi
 class LiveSkipMaskingPlayer(player: Player) : ForwardingPlayer(player) {
 
     override fun getAvailableCommands(): Player.Commands {

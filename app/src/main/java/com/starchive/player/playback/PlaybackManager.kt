@@ -9,6 +9,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
@@ -31,6 +32,7 @@ import kotlinx.coroutines.withContext
  * Thin wrapper around a MediaController connected to [PlaybackService].
  * Holds a queue of [Track]s so the UI and Android Auto refer to the same items.
  */
+@UnstableApi
 class PlaybackManager(private val context: Context, private val scope: CoroutineScope) {
 
     private val repository: Repository by lazy { (context.applicationContext as StArchiveApp).repository }

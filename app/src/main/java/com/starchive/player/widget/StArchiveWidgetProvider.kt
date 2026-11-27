@@ -14,6 +14,7 @@ import android.view.View
 import android.widget.RemoteViews
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.starchive.player.MainActivity
@@ -47,6 +48,7 @@ import kotlinx.coroutines.runBlocking
  * Artwork is loaded with a tiny cached HttpURLConnection download (widgets can't use
  * Coil); tapping the widget body opens the app. Remote view clicks go via PendingIntents.
  */
+@UnstableApi
 class StArchiveWidgetProvider : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {

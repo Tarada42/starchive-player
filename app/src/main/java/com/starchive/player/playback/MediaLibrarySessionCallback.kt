@@ -13,6 +13,7 @@ import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
@@ -100,7 +101,7 @@ class MediaLibrarySessionCallback(
     ): ListenableFuture<LibraryResult<MediaItem>> = future {
         resolveMediaItem(mediaId)?.let {
             LibraryResult.ofItem(it, /* params= */ null)
-        } ?: LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE)
+        } ?: LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
     }
 
     // --- Playback resolution ---
@@ -266,7 +267,7 @@ class MediaLibrarySessionCallback(
                 val live = player.isLiveNow()
                 if (live) {
                     Futures.immediateFuture(
-                        SessionResult(SessionResult.RESULT_ERROR_NOT_SUPPORTED, Bundle.EMPTY)
+                        SessionResult(SessionError.ERROR_NOT_SUPPORTED, Bundle.EMPTY)
                     )
                 } else {
                     val duration = player.duration.takeIf { it > 0L } ?: Long.MAX_VALUE
@@ -298,7 +299,7 @@ class MediaLibrarySessionCallback(
                 }
                 Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS, extras))
             }
-            else -> Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_NOT_SUPPORTED))
+            else -> Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
         }
     }
 
