@@ -7,7 +7,12 @@ plugins {
 
 import java.util.Properties
 
-val keystoreProperties = rootProject.file("keystore.properties")
+// Signing secrets must never sit inside the checkout. Preferred location is outside the
+// repo, pointed at by STARCHIVE_KEYSTORE_PROPERTIES; a local keystore.properties in the
+// project root still works for anyone who keeps it there.
+val keystoreProperties = rootProject.file("keystore.properties").takeIf { it.isFile }
+    ?: System.getenv("STARCHIVE_KEYSTORE_PROPERTIES")?.let { file(it) }?.takeIf { it.isFile }
+    ?: rootProject.file("keystore.properties")
 
 android {
     namespace = "com.starchive.player"
@@ -24,8 +29,11 @@ android {
 
     val releaseSigning = if (keystoreProperties.exists()) {
         val props = Properties().apply { keystoreProperties.inputStream().use { load(it) } }
+        // storeFile is resolved next to the properties file, so the keystore can live
+        // outside the checkout alongside its properties file.
+        val resolvedStoreFile = keystoreProperties.parentFile.resolve(props["storeFile"] as String)
         signingConfigs.create("release") {
-            storeFile = file(props["storeFile"] as String)
+            storeFile = resolvedStoreFile
             storePassword = props["storePassword"] as String
             keyAlias = props["keyAlias"] as String
             keyPassword = props["keyPassword"] as String
