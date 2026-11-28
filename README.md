@@ -12,6 +12,13 @@ STArchive Player is a native Android music player for the [ST Archive](https://s
 
 > Full overview: **[ABOUT.md](ABOUT.md)** · Upcoming work: **[FEATURES-ROADMAP.md](FEATURES-ROADMAP.md)**
 
+## What's new in 1.6.2
+
+- **The player is locked to this app** — the media service was exported and accepted any controller, so another installed app could browse your library and push its own tracks into playback. Now only the app itself, the media notification and the car may connect; everyone else gets no library and no queue.
+- **Links are checked before they open** — DJ socials and Twitch links go to your default browser only when they are plain http(s); `tel:`, `intent:` and rogue hosts are dropped.
+- **Release builds are signed properly** — a clean checkout can no longer silently produce a "release" APK signed with the public debug key.
+- **Cloud backup is off** — reinstalling no longer restores favourites, history or downloads; heart your DJs again on a fresh install.
+
 ## What's new in 1.6.1
 
 - **Android Auto rebuilt on Media3** — the car now draws the browse list and the player itself: play/pause, −30 s / +30 s on archive sets, Stop on live streams, favourite DJs, newest-first ordering, and a Live row inside each DJ folder.
