@@ -46,8 +46,9 @@
 
 ## Verified-only workflow
 - Work ONE phase at a time. After each phase the user runs:
-  `git fetch origin && git reset --hard origin/main && .\gradlew.bat assembleDebug`
+  `git fetch origin && git merge --ff-only origin/main && .\gradlew.bat assembleDebug`
   and installs on the phone / tests in Desktop Head Unit or the car, then reports back. Do NOT start the next phase until the current one is confirmed.
+  Never use `git reset --hard` for this — it silently destroys uncommitted work, including another agent's.
 
 ## Acceptance checklist (final)
 - AA resembles the phone: flat lists, newest-first, working sort (no nested folders), live list with quality choice, favorites flat, 10 s seek + Stop on player.

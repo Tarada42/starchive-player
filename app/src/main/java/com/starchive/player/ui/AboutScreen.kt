@@ -160,6 +160,21 @@ private fun AboutLinkRow(
     }
 }
 
+/**
+ * Opens a link that came from the backend (artist socials, Twitch, etc.).
+ *
+ * Server-supplied URLs must never reach an implicit ACTION_VIEW unchecked: `tel:`,
+ * `intent:`, `market:` or a `http://` redirect to a rogue host would let the payload
+ * pick the receiving app. Only plain http(s) links pass, and they go to the user's
+ * default browser with an explicit component, same as the About links.
+ */
+internal fun openWebLink(context: Context, url: String) {
+    val trimmed = url.trim()
+    val scheme = Uri.parse(trimmed).scheme?.lowercase()
+    if (scheme != "https" && scheme != "http") return
+    openAboutLink(context, trimmed)
+}
+
 private fun openAboutLink(context: Context, url: String) {
     val uri = Uri.parse(url)
     val defaultBrowser = resolveDefaultBrowserComponent(context)

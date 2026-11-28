@@ -151,9 +151,7 @@ fun AboutDjScreen(
                 AboutContent(
                     artist = artist,
                     profile = s.profile,
-                    onOpenLink = { url ->
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                    },
+                    onOpenLink = { url -> openWebLink(context, url) },
                     modifier = modifier.padding(padding),
                 )
             }

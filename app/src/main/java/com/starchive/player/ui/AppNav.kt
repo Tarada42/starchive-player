@@ -530,9 +530,7 @@ fun AppNav(
                                 liveQualityArtist = artist
                             },
                             onOpenTwitch = { artist ->
-                                context.startActivity(
-                                    Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://twitch.tv/${artist.id}"))
-                                )
+                                openWebLink(context, "https://twitch.tv/${android.net.Uri.encode(artist.id)}")
                             },
                             onRefresh = { viewModel.loadLive(forceRefresh = true) },
                             modifier = Modifier.fillMaxSize(),

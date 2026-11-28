@@ -38,7 +38,11 @@ android {
             // optimization" vitals check); with minify off the app reports 0% obfuscation.
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = releaseSigning ?: signingConfigs.getByName("debug")
+            // Never fall back to the debug key here: a clean checkout or CI runner
+            // would silently ship a "release" APK signed with the public debug key.
+            // Without keystore.properties the release build stays unsigned, which
+            // fails loudly at install/upload time instead of shipping broken.
+            signingConfig = releaseSigning
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

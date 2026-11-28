@@ -13,6 +13,7 @@ import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionCommands
 import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
 import com.google.common.collect.ImmutableList
@@ -174,6 +175,26 @@ class MediaLibrarySessionCallback(
         session: MediaSession,
         controller: MediaSession.ControllerInfo,
     ): MediaSession.ConnectionResult {
+        // The service is exported so Android Auto can discover it, which also lets any
+        // installed app bind to it. A stranger would otherwise get the whole library
+        // browse tree plus setMediaItems: it could see what you listen to and push its
+        // own items to be played under STarchive's UID. So a foreign controller gets no
+        // session/library commands and no queue-replacing command; transport commands
+        // stay, so hardware and legacy remote-control paths keep working.
+        if (!isTrustedController(session, controller)) {
+            val transportOnly = MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS.buildUpon()
+                .removeAll(
+                    Player.COMMAND_CHANGE_MEDIA_ITEMS,
+                    Player.COMMAND_SET_MEDIA_ITEM,
+                    Player.COMMAND_SET_SPEED_AND_PITCH,
+                )
+                .build()
+            return MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
+                .setAvailableSessionCommands(SessionCommands.EMPTY)
+                .setAvailablePlayerCommands(transportOnly)
+                .build()
+        }
+
         // A car controller is connecting: remember that the car has been used (so the
         // phone only asks the first-run question after a real drive) and resume the
         // last set if the user opted in.
@@ -214,6 +235,26 @@ class MediaLibrarySessionCallback(
             .setAvailablePlayerCommands(playerCommands)
             .setMediaButtonPreferences(mediaButtonPreferences(live))
             .build()
+    }
+
+    /**
+     * Only controllers that are part of the app experience may drive the session: our own
+     * package (phone UI, widget), the media-notification controller, and the car
+     * (Auto companion / Automotive OS). Everything else is treated as a hostile app.
+     */
+    private fun isTrustedController(
+        session: MediaSession,
+        controller: MediaSession.ControllerInfo,
+    ): Boolean {
+        if (session.isAutoCompanionController(controller)) return true
+        if (session.isAutomotiveController(controller)) return true
+        if (session.isMediaNotificationController(controller)) return true
+        return when (controller.packageName) {
+            context.packageName -> true
+            // System media-session plumbing (media buttons, assistant, System UI).
+            "com.android.systemui", "android", "com.google.android.gms" -> true
+            else -> false
+        }
     }
 
     /**

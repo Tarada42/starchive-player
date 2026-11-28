@@ -14,3 +14,18 @@ captures/
 keystore.properties
 *.jks
 *.keystore
+
+# Build artifacts (never commit distributables)
+*.apk
+*.aab
+
+# Public certs and device dumps produced by debugging (EXIF/LAN IPs/PIN hints inside)
+*.der
+crash.txt
+log.txt
+full_error.txt
+tablet_piocs/
+
+# Tooling caches
+.kotlin/
+tallDebug

@@ -109,7 +109,7 @@ STArchive Player is a native Android music player for the [ST Archive](https://s
 
 Grab the latest Android app. The links below always point to the most recent build — no need to hunt for a version.
 
-- **Latest debug APK:** [STArchivePlayer-debug.apk](https://github.com/Tarada42/starchive-player/releases/latest/download/STArchivePlayer-debug.apk) (fast iteration build; ideal for daily use)
+- **Latest debug APK:** [STArchivePlayer-debug.apk](https://github.com/Tarada42/starchive-player/releases/latest/download/STArchivePlayer-debug.apk) — a **test build**: debuggable and not obfuscated. Fine for trying the app out, not what you want on a phone you use every day; build the signed release APK from source for that (`gradlew.bat assembleRelease` with a `keystore.properties` present).
 - **All releases / release notes:** [Releases](https://github.com/Tarada42/starchive-player/releases)
 
 > Sideloading must be enabled on your device (Settings → Security → Install unknown apps). Allow the install from wherever you opened the file.
