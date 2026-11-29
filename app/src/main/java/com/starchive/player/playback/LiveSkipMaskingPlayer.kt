@@ -30,16 +30,26 @@ class LiveSkipMaskingPlayer(player: Player) : ForwardingPlayer(player) {
 
     override fun getAvailableCommands(): Player.Commands {
         val commands = super.getAvailableCommands()
-        if (!isLiveCurrentItem()) return commands
+        if (!isLiveMaskActive()) return commands
         return commands.buildUpon().removeAll(*HIDDEN_COMMANDS).build()
     }
 
     override fun isCommandAvailable(command: Int): Boolean {
-        if (isLiveCurrentItem() && HIDDEN_COMMANDS.contains(command)) return false
+        if (HIDDEN_COMMANDS.contains(command) && isLiveMaskActive()) return false
         return super.isCommandAvailable(command)
     }
 
-    private fun isLiveCurrentItem(): Boolean = isLiveNow()
+    /**
+     * Live state as seen by the **delegate**, never through this wrapper.
+     *
+     * [isLiveNow] calls [Player.isCommandAvailable] on its receiver; calling it from here would
+     * re-enter this override, and because [Player.COMMAND_GET_CURRENT_MEDIA_ITEM] is not in
+     * [HIDDEN_COMMANDS] the recursion had no base case — a StackOverflowError the moment media3
+     * asked for the current timeline (MediaSessionLegacyStub.getCurrentTimelineWithCommandCheck),
+     * which kills PlaybackService during session creation.
+     */
+    private fun isLiveMaskActive(): Boolean =
+        super.isCommandAvailable(Player.COMMAND_GET_CURRENT_MEDIA_ITEM) && isCurrentMediaItemLive()
 
     private companion object {
         val HIDDEN_COMMANDS = intArrayOf(
