@@ -1,0 +1,1 @@
+Fixes a crash some of you hit on Android 15 and 16: the app closed itself right after the splash screen, before any list showed up. Launching, browsing, playback, the notification controls and the car all work as before. Nothing else changed in this build.

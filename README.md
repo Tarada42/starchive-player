@@ -12,6 +12,11 @@ STArchive Player is a native Android music player for the [ST Archive](https://s
 
 > Full overview: **[ABOUT.md](ABOUT.md)** · Upcoming work: **[FEATURES-ROADMAP.md](FEATURES-ROADMAP.md)**
 
+## What's new in 1.6.3
+
+- **Fixes an instant crash on Android 15 and 16** — the app could close itself right after the splash screen, before the first list appeared. The media session asked the player which commands it supported, that question looped back into itself until the stack ran out, and the playback service died with it. Reproduced and fixed on an emulated Pixel 6 running both Android 15 and Android 16.
+- **Everything else behaves as before** — browse, archive playback, live streams, the notification and the car are untouched.
+
 ## What's new in 1.6.2
 
 - **The player is locked to this app** — the media service was exported and accepted any controller, so another installed app could browse your library and push its own tracks into playback. Now only the app itself, the media notification and the car may connect; everyone else gets no library and no queue.
