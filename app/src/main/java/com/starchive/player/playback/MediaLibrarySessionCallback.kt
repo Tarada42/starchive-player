@@ -10,6 +10,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.CommandButton
 import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaConstants
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
@@ -23,6 +24,8 @@ import com.google.common.util.concurrent.ListeningExecutorService
 import com.google.common.util.concurrent.MoreExecutors
 import com.starchive.player.R
 import com.starchive.player.data.Artist
+import com.starchive.player.data.ArtistSearch
+import com.starchive.player.data.DownloadManager
 import com.starchive.player.data.Repository
 import com.starchive.player.data.SettingsDataStore
 import com.starchive.player.data.Track
@@ -39,7 +42,7 @@ import java.util.concurrent.Executors
 /**
  * Android Auto / MediaLibraryService callback.
  *
- * Exposes a three-level browse tree (Live now, Artists, Favorites) and resolves playback
+ * Exposes a four-tab browse tree (Live now, Artists, Favorites, Downloads) and resolves playback
  * requests into full MediaItems. Archive selections are expanded to the artist's full track
  * list so prev/next work inside that artist.
  */
@@ -50,6 +53,8 @@ class MediaLibrarySessionCallback(
     private val serviceScope: CoroutineScope,
     private val sleepTimer: SleepTimer,
     private val settings: SettingsDataStore,
+    /** Offline sets, exposed to the car as the fourth tab. */
+    private val downloads: DownloadManager,
     /** True while the phone is casting; the car must never drive a cast device. */
     private val isCastingProvider: () -> Boolean = { false },
 ) : MediaLibraryService.MediaLibrarySession.Callback {
@@ -93,6 +98,54 @@ class MediaLibrarySessionCallback(
     ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = future {
         val children = loadChildren(parentId)
         LibraryResult.ofItemList(ImmutableList.copyOf(children), params)
+    }
+
+    /**
+     * Car search. DJ-only by design: every set filename carries its DJ's prefix, so track results
+     * are noise in a car — a DJ row opens straight into that DJ's folder.
+     */
+    override fun onSearch(
+        session: MediaLibraryService.MediaLibrarySession,
+        browser: MediaSession.ControllerInfo,
+        query: String,
+        params: MediaLibraryService.LibraryParams?,
+    ): ListenableFuture<LibraryResult<Void>> = future {
+        val results = searchMediaItems(query)
+        session.notifySearchResultChanged(browser, query, results.size, params)
+        LibraryResult.ofVoid()
+    }
+
+    override fun onGetSearchResult(
+        session: MediaLibraryService.MediaLibrarySession,
+        browser: MediaSession.ControllerInfo,
+        query: String,
+        page: Int,
+        pageSize: Int,
+        params: MediaLibraryService.LibraryParams?,
+    ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = future {
+        val all = searchMediaItems(query)
+        val from = (page.coerceAtLeast(0).toLong() * pageSize.toLong().coerceAtLeast(1L))
+            .coerceAtMost(all.size.toLong()).toInt()
+        val to = if (pageSize <= 0) all.size
+        else (from + pageSize).coerceAtMost(all.size)
+        val slice = if (from >= all.size) emptyList() else all.subList(from, to)
+        LibraryResult.ofItemList(ImmutableList.copyOf(slice), params)
+    }
+
+    /**
+     * Rank DJs for a car search query, live ones first. Uses the cached artist list only — one
+     * API call, already warmed by the Artists tab — so the car never waits on a fan-out.
+     * The live roster is decoration on the rows, so a stale roster triggers a background refresh
+     * instead of blocking the search.
+     */
+    private suspend fun searchMediaItems(query: String): List<MediaItem> {
+        repository.loadArtists()
+        if (repository.liveRosterAgeMs() > LIVE_ROSTER_TTL_MS) {
+            serviceScope.launch { runCatching { repository.loadLive(forceRefresh = true) } }
+        }
+        val liveIds = repository.liveArtists.value.map { it.id.lowercase() }.toSet()
+        return ArtistSearch.rank(repository.artists.value, liveIds, query)
+            .map { artist -> artist.toSearchMediaItem(artist.id.lowercase() in liveIds) }
     }
 
     override fun onGetItem(
@@ -423,16 +476,48 @@ class MediaLibrarySessionCallback(
 
     /** Replace mediaId-only items with fully resolved items that carry a URI. */
     private suspend fun resolveIncoming(mediaItems: List<MediaItem>): List<MediaItem> =
-        mediaItems.map { item ->
-            if (item.localConfiguration != null) {
-                item
-            } else {
-                resolveMediaItem(item.mediaId) ?: item
+        mediaItems.mapNotNull { item ->
+            val voiceQuery = item.requestMetadata.searchQuery
+            when {
+                !voiceQuery.isNullOrBlank() -> resolveVoiceQuery(voiceQuery)
+                item.localConfiguration != null -> item
+                else -> resolveMediaItem(item.mediaId) ?: item
             }
         }
 
+    /**
+     * Turn a voice query ("play X on STArchive") into something playable, using the same matcher
+     * as the car's search box. Live DJs win; otherwise the DJ's newest set plays.
+     *
+     * The voice path is fire-and-play — Android Auto has no surface on which to show a result
+     * list — so this deliberately resolves rather than displaying.
+     */
+    private suspend fun resolveVoiceQuery(query: String): MediaItem? {
+        repository.loadArtists()
+        if (repository.liveRosterAgeMs() > LIVE_ROSTER_TTL_MS) {
+            runCatching { repository.loadLive(forceRefresh = true) }
+        }
+        val liveIds = repository.liveArtists.value.map { it.id.lowercase() }.toSet()
+        val best = ArtistSearch.rank(repository.artists.value, liveIds, query).firstOrNull()
+            ?: return null
+        return if (best.id.lowercase() in liveIds) {
+            best.toLiveMediaItem(repository)
+        } else {
+            runCatching { repository.tracks(best) }.getOrNull()
+                ?.maxByOrNull { it.dateMillis }
+                ?.toArchiveMediaItem()
+        }
+    }
+
     private suspend fun loadChildren(parentId: String): List<MediaItem> = when (parentId) {
-        ID_ROOT -> listOf(liveNowFolder(), artistsFolder(), favoritesFolder())
+        ID_ROOT -> listOf(liveNowFolder(), artistsFolder(), favoritesFolder(), downloadsFolder())
+        ID_DOWNLOADS -> {
+            // Offline sets, newest first. The MediaItem points at the local file so the car
+            // plays without a network.
+            downloads.downloaded.value.values
+                .sortedByDescending { it.dateMillis }
+                .mapNotNull { it.toDownloadMediaItem(downloads) }
+        }
         ID_LIVE_NOW -> {
             // Browsing this folder is an explicit "who is live?" request, so always re-ask the
             // server instead of trusting a cached roster that may be hours old.
@@ -470,19 +555,7 @@ class MediaLibrarySessionCallback(
         }
         else -> {
             if (parentId.startsWith(ARTIST_FOLDER_PREFIX)) {
-                val artistId = parentId.removePrefix(ARTIST_FOLDER_PREFIX)
-                repository.loadArtists()
-                val artist = repository.artists.value.find { it.id == artistId }
-                    ?: Artist(artistId, artistId.replace('_', ' '), null, null)
-                val sets = repository.tracks(artist).map { it.toArchiveMediaItem() }
-                // Mirror the phone: when this DJ is streaming right now, their live stream sits
-                // at the top of the folder, above the archived sets.
-                val liveEntry = liveEntryFor(artistId)
-                if (liveEntry != null) {
-                    listOf(liveEntry.toLiveMediaItem(repository)) + sets
-                } else {
-                    sets
-                }
+                artistChildren(parentId)
             } else {
                 emptyList()
             }
@@ -509,11 +582,105 @@ class MediaLibrarySessionCallback(
         return roster.firstOrNull { it.id.equals(artistId, ignoreCase = true) }
     }
 
+    /**
+     * Children of an artist folder: four sub-folders instead of a flat list of every set, so the
+     * car offers thumb-sized targets rather than hundreds of rows while driving.
+     *
+     * The sub-folder ids reuse the artist id plus a suffix, so browsing into one lands back here.
+     */
+    private suspend fun artistChildren(parentId: String): List<MediaItem> {
+        val rest = parentId.removePrefix(ARTIST_FOLDER_PREFIX)
+        val artistId = rest.substringBefore(SUBFOLDER_SEPARATOR)
+        repository.loadArtists()
+        val artist = repository.artists.value.find { it.id == artistId }
+            ?: Artist(artistId, artistId.replace('_', ' '), null, null)
+        val allSets = repository.tracks(artist).sortedByDescending { it.dateMillis }
+
+        // Resume marker: the set this DJ was last left part-way through, if any.
+        val positions = runCatching { repository.artistPositions.first() }.getOrDefault(emptyMap())
+        val saved = positions[artistId.lowercase()] ?: positions[artistId]
+        val resumeId = saved?.first
+        val resumeMs = saved?.second ?: 0L
+
+        fun setItems(tracks: List<Track>): List<MediaItem> = tracks.map { track ->
+            val resume = track.id == resumeId && resumeMs > 0
+            track.toArchiveMediaItem(
+                subtitle = if (resume) "Resume ${formatPosition(resumeMs)}" else null,
+            )
+        }
+
+        return when {
+            rest.endsWith(DOWNLOADS_SUFFIX) ->
+                downloads.downloaded.value.values
+                    .filter { it.artistId.equals(artistId, ignoreCase = true) }
+                    .sortedByDescending { it.dateMillis }
+                    .mapNotNull { it.toDownloadMediaItem(downloads) }
+
+            rest.endsWith(LATEST_SUFFIX) -> setItems(allSets.take(LATEST_SET_COUNT))
+            rest.endsWith(ALL_SUFFIX) -> setItems(allSets)
+
+            else -> buildList {
+                liveEntryFor(artistId)?.let { add(it.toLiveMediaItem(repository)) }
+                add(subFolderItem(rest, LATEST_SUFFIX, "Latest", "$LATEST_SET_COUNT newest sets"))
+                add(subFolderItem(rest, ALL_SUFFIX, "All sets", "${allSets.size} sets"))
+                add(
+                    subFolderItem(
+                        rest,
+                        DOWNLOADS_SUFFIX,
+                        "Downloads",
+                        "Sets from this DJ saved on the phone",
+                    )
+                )
+            }
+        }
+    }
+
+    /** A folder row whose id is the artist folder id plus [suffix]. */
+    private fun subFolderItem(
+        artistFolderId: String,
+        suffix: String,
+        title: String,
+        subtitle: String,
+    ): MediaItem {
+        val metadata = MediaMetadata.Builder()
+            .setTitle(title)
+            .setSubtitle(subtitle)
+            .setIsBrowsable(true)
+            .setIsPlayable(false)
+            .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
+            .build()
+        return MediaItem.Builder()
+            .setMediaId("$ARTIST_FOLDER_PREFIX$artistFolderId$suffix")
+            .setMediaMetadata(metadata)
+            .build()
+    }
+
+    /** m:ss or h:mm:ss, for the "Resume 12:34" subtitle. */
+    private fun formatPosition(positionMs: Long): String {
+        val totalSeconds = positionMs / 1000
+        val hours = totalSeconds / 3600
+        val minutes = (totalSeconds % 3600) / 60
+        val seconds = totalSeconds % 60
+        return if (hours > 0) "%d:%02d:%02d".format(hours, minutes, seconds)
+        else "%d:%02d".format(minutes, seconds)
+    }
+
     private suspend fun resolveMediaItem(mediaId: String): MediaItem? = when {
         mediaId == ID_ROOT -> rootItem()
         mediaId == ID_LIVE_NOW -> liveNowFolder()
         mediaId == ID_ARTISTS -> artistsFolder()
         mediaId == ID_FAVORITES -> favoritesFolder()
+        mediaId.startsWith(ARTIST_FOLDER_PREFIX) && mediaId.contains(SUBFOLDER_SEPARATOR) -> {
+            val rest = mediaId.removePrefix(ARTIST_FOLDER_PREFIX)
+            val artistId = rest.substringBefore(SUBFOLDER_SEPARATOR)
+            val artist = repository.artists.value.find { it.id == artistId }
+            when {
+                rest.endsWith(LATEST_SUFFIX) -> subFolderItem(rest, LATEST_SUFFIX, "Latest", "$LATEST_SET_COUNT newest sets")
+                rest.endsWith(ALL_SUFFIX) -> subFolderItem(rest, ALL_SUFFIX, "All sets", "All sets")
+                rest.endsWith(DOWNLOADS_SUFFIX) -> subFolderItem(rest, DOWNLOADS_SUFFIX, "Downloads", "Offline sets")
+                else -> artist?.toArtistFolderMediaItem()
+            }
+        }
         mediaId.startsWith(ARTIST_FOLDER_PREFIX) -> {
             val artistId = mediaId.removePrefix(ARTIST_FOLDER_PREFIX)
             repository.loadArtists()
@@ -525,14 +692,22 @@ class MediaLibrarySessionCallback(
             repository.liveArtists.value.find { it.id == artistId }
                 ?.toLiveMediaItem(repository)
         }
-        else -> repository.trackById(mediaId)?.toArchiveMediaItem()
+        else -> repository.trackById(mediaId)
+            ?.let { track -> track.toDownloadMediaItem(downloads) ?: track.toArchiveMediaItem() }
     }
 
     private fun rootItem(): MediaItem = folderMediaItem(ID_ROOT, "STArchive", artworkUri = null)
 
     private fun liveNowFolder(): MediaItem = folderMediaItem(ID_LIVE_NOW, "Live now", artworkUri = null)
 
-    private fun artistsFolder(): MediaItem = folderMediaItem(ID_ARTISTS, "Artists", artworkUri = null)
+    private fun downloadsFolder(): MediaItem = folderMediaItem(ID_DOWNLOADS, "Downloads", artworkUri = null)
+
+    private fun artistsFolder(): MediaItem = folderMediaItem(
+        ID_ARTISTS,
+        "Artists",
+        artworkUri = null,
+        browsableChildStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM,
+    )
 
     private fun favoritesFolder(): MediaItem = folderMediaItem(ID_FAVORITES, "Favorites", artworkUri = null)
 
@@ -540,6 +715,7 @@ class MediaLibrarySessionCallback(
         id: String,
         title: String,
         artworkUri: Uri?,
+        browsableChildStyle: Int? = null,
     ): MediaItem {
         val metadata = MediaMetadata.Builder()
             .setTitle(title)
@@ -547,10 +723,31 @@ class MediaLibrarySessionCallback(
             .setIsBrowsable(true)
             .setIsPlayable(false)
             .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
-            .build()
+        // Presentation hint for this folder's *children*: the car draws a grid instead of rows.
+        if (browsableChildStyle != null) {
+            metadata.setExtras(
+                Bundle().apply {
+                    putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_BROWSABLE, browsableChildStyle)
+                }
+            )
+        }
         return MediaItem.Builder()
             .setMediaId(id)
-            .setMediaMetadata(metadata)
+            .setMediaMetadata(metadata.build())
+            .build()
+    }
+
+    private fun Artist.toSearchMediaItem(isLive: Boolean): MediaItem {
+        val metadata = MediaMetadata.Builder()
+            .setTitle(displayName)
+            .setArtworkUri(bestImageUrl?.let { Uri.parse(it) })
+            .setIsBrowsable(true)
+            .setIsPlayable(false)
+            .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
+        if (isLive) metadata.setSubtitle("Live now")
+        return MediaItem.Builder()
+            .setMediaId("$ARTIST_FOLDER_PREFIX$id")
+            .setMediaMetadata(metadata.build())
             .build()
     }
 
@@ -588,11 +785,34 @@ class MediaLibrarySessionCallback(
             .build()
     }
 
-    private fun Track.toArchiveMediaItem(): MediaItem {
+    /**
+     * A downloaded set as a car item: same metadata as the streaming version, but the URI points
+     * at the local file so playback works offline. Null when the file has gone missing.
+     */
+    private fun Track.toDownloadMediaItem(downloads: DownloadManager): MediaItem? {
+        val local = downloads.localUri(id) ?: return null
         val metadata = MediaMetadata.Builder()
             .setTitle(title)
             .setArtist(artistName)
             .setArtworkUri(thumbnailUrl?.let { Uri.parse(it) })
+            .setIsBrowsable(false)
+            .setIsPlayable(true)
+            .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
+            .build()
+        return MediaItem.Builder()
+            .setUri(local)
+            .setMediaId(id)
+            .setMimeType(mimeType ?: MimeTypes.AUDIO_MPEG)
+            .setMediaMetadata(metadata)
+            .build()
+    }
+
+    private fun Track.toArchiveMediaItem(subtitle: String? = null): MediaItem {
+        val metadata = MediaMetadata.Builder()
+            .setTitle(title)
+            .setArtist(artistName)
+            .setArtworkUri(thumbnailUrl?.let { Uri.parse(it) })
+            .apply { if (subtitle != null) setSubtitle(subtitle) }
             .setIsBrowsable(false)
             .setIsPlayable(true)
             .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
@@ -607,6 +827,7 @@ class MediaLibrarySessionCallback(
 
     companion object {
         private const val ID_ROOT = "root"
+        private const val ID_DOWNLOADS = "downloads"
         private const val ID_LIVE_NOW = "live-now"
         private const val ID_ARTISTS = "artists"
         private const val ID_FAVORITES = "favorites"
@@ -618,6 +839,15 @@ class MediaLibrarySessionCallback(
 
         /** How long a cached live roster is trusted while browsing an artist folder. */
         private const val LIVE_ROSTER_TTL_MS = 60_000L
+
+        /** Separator between an artist folder id and its sub-folder suffix. */
+        private const val SUBFOLDER_SEPARATOR = ":"
+        private const val LATEST_SUFFIX = ":latest"
+        private const val ALL_SUFFIX = ":all"
+        private const val DOWNLOADS_SUFFIX = ":downloads"
+
+        /** How many sets "Latest" lists. */
+        private const val LATEST_SET_COUNT = 5
 
     }
 }

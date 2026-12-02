@@ -77,6 +77,7 @@ class PlaybackService : MediaLibraryService() {
     private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private val repository: Repository by lazy { (application as StArchiveApp).repository }
     private val settings by lazy { SettingsDataStore(this) }
+    private val downloads by lazy { (application as StArchiveApp).downloadManager }
     private val sleepTimer by lazy { SleepTimer(serviceScope) { stopPlayback() } }
 
     override fun onCreate() {
@@ -129,6 +130,7 @@ class PlaybackService : MediaLibraryService() {
                 serviceScope,
                 sleepTimer,
                 settings,
+                downloads,
                 isCastingProvider = { isCasting },
             )
 

@@ -90,6 +90,9 @@ dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.09.02")
     implementation(composeBom)
 
+    // Unit tests (JVM only — the car search ranking is pure Kotlin and covered here)
+    testImplementation("junit:junit:4.13.2")
+
     // Core / lifecycle
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.4")

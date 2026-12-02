@@ -67,6 +67,9 @@
                 <!-- Android Auto / AAOS discover media apps through the platform browser
                      action; the media3 actions alone are not always enough for discovery. -->
                 <action android:name="android.media.browse.MediaBrowserService" />
+                <!-- Voice: "Hey Google, play <DJ> on STArchive" arrives as this action, and
+                     media3 hands the query to the session as requestMetadata.searchQuery. -->
+                <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
             </intent-filter>
         </service>
 
