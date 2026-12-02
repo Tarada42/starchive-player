@@ -24,6 +24,7 @@ import com.google.common.util.concurrent.ListeningExecutorService
 import com.google.common.util.concurrent.MoreExecutors
 import com.starchive.player.R
 import com.starchive.player.data.Artist
+import com.starchive.player.data.ArtistListLayout
 import com.starchive.player.data.ArtistSearch
 import com.starchive.player.data.DownloadManager
 import com.starchive.player.data.Repository
@@ -510,7 +511,12 @@ class MediaLibrarySessionCallback(
     }
 
     private suspend fun loadChildren(parentId: String): List<MediaItem> = when (parentId) {
-        ID_ROOT -> listOf(liveNowFolder(), artistsFolder(), favoritesFolder(), downloadsFolder())
+        ID_ROOT -> listOf(
+            liveNowFolder(),
+            artistsFolderForPreference(),
+            favoritesFolder(),
+            downloadsFolder(),
+        )
         ID_DOWNLOADS -> {
             // Offline sets, newest first. The MediaItem points at the local file so the car
             // plays without a network.
@@ -708,6 +714,27 @@ class MediaLibrarySessionCallback(
         artworkUri = null,
         browsableChildStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM,
     )
+
+    /**
+     * The Artists tab, styled to match the phone's own List/Grid preference. AA has no layout
+     * switch of its own, so the phone setting is the only control the user has; a change takes
+     * effect the next time the car connects and asks for the root.
+     */
+    private suspend fun artistsFolderForPreference(): MediaItem {
+        val layout = runCatching { repository.artistListLayout.first() }
+            .getOrDefault(ArtistListLayout.GRID)
+        val style = if (layout == ArtistListLayout.LIST) {
+            MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM
+        } else {
+            MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM
+        }
+        return folderMediaItem(
+            ID_ARTISTS,
+            "Artists",
+            artworkUri = null,
+            browsableChildStyle = style,
+        )
+    }
 
     private fun favoritesFolder(): MediaItem = folderMediaItem(ID_FAVORITES, "Favorites", artworkUri = null)
 
