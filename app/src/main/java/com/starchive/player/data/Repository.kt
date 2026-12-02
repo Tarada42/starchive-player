@@ -53,6 +53,19 @@ class Repository(
     @Volatile
     private var artistsLoaded = false
 
+    /** When the live roster was last fetched successfully; 0 means never. */
+    @Volatile
+    private var liveRosterFetchedAtMs: Long = 0L
+
+    /**
+     * Age of the cached live roster in milliseconds, or [Long.MAX_VALUE] before the first
+     * successful fetch. Android Auto uses this to decide whether a cached roster is worth
+     * trusting while browsing.
+     */
+    fun liveRosterAgeMs(): Long =
+        if (liveRosterFetchedAtMs == 0L) Long.MAX_VALUE
+        else System.currentTimeMillis() - liveRosterFetchedAtMs
+
     @Volatile
     private var tracksByArtist: MutableMap<String, List<Track>> = mutableMapOf()
 
@@ -106,8 +119,12 @@ class Repository(
      */
     suspend fun loadLive(forceRefresh: Boolean = false) {
         if (!forceRefresh && _liveUsernames.value.isNotEmpty()) return
-        val usernames = scraper.fetchLiveUsernames().ifEmpty { _liveUsernames.value }
+        // A successful fetch is authoritative: an empty result means "nobody is live right now",
+        // so the roster must be cleared. Only a failed fetch (HTTP error, timeout, dead server)
+        // keeps the list we already had.
+        val usernames = scraper.fetchLiveUsernames().getOrNull() ?: return
         _liveUsernames.value = usernames
+        liveRosterFetchedAtMs = System.currentTimeMillis()
         refreshLiveArtists()
 
         // Fetch avatars for live DJs that don't have a fresh (>24h) cached one, in

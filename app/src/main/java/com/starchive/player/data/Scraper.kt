@@ -9,6 +9,7 @@ import org.json.JSONObject
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.io.IOException
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 import java.util.regex.Pattern
@@ -127,21 +128,25 @@ class Scraper(
      * "Mountpoint /glog78" with "restream from https://www.twitch.tv/glog78". We pull
      * every unique Twitch username referenced on the page.
      */
-    suspend fun fetchLiveUsernames(): List<String> = withContext(Dispatchers.IO) {
+    suspend fun fetchLiveUsernames(): Result<List<String>> = withContext(Dispatchers.IO) {
         val url = "https://live.streambox.space/"
         val req = Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
         try {
             client.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) return@withContext emptyList<String>()
-                val html = resp.body?.string() ?: return@withContext emptyList<String>()
+                if (!resp.isSuccessful) {
+                    return@withContext Result.failure(IOException("live page HTTP ${resp.code}"))
+                }
+                val html = resp.body?.string()
+                    ?: return@withContext Result.failure(IOException("live page had no body"))
                 val found = LinkedHashSet<String>()
                 val twitchRe = Pattern.compile("twitch\\.tv/([A-Za-z0-9_]+)", Pattern.CASE_INSENSITIVE)
                 val m = twitchRe.matcher(html)
                 while (m.find()) found.add(m.group(1) ?: continue)
-                found.toList()
+                // An empty list here is authoritative: the page loaded and listed no DJs.
+                Result.success(found.toList())
             }
         } catch (e: Exception) {
-            emptyList()
+            Result.failure(e)
         }
     }
 

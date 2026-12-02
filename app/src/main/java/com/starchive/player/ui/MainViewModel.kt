@@ -90,6 +90,8 @@ class MainViewModel(private val repo: Repository) : ViewModel() {
     val liveArtists: StateFlow<List<Artist>> = repo.liveArtists
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    private val _liveRefreshing = MutableStateFlow(false)
+
     /** High-quality MP3 restream URL for a live DJ. */
     fun liveStreamUrlHigh(username: String): String = repo.liveStreamUrlHigh(username)
 
@@ -194,8 +196,18 @@ class MainViewModel(private val repo: Repository) : ViewModel() {
     }
 
     fun loadLive(forceRefresh: Boolean = false) {
-        viewModelScope.launch { repo.loadLive(forceRefresh) }
+        viewModelScope.launch {
+            if (forceRefresh) _liveRefreshing.value = true
+            try {
+                repo.loadLive(forceRefresh)
+            } finally {
+                if (forceRefresh) _liveRefreshing.value = false
+            }
+        }
     }
+
+    /** True while a user-requested live roster refresh is in flight (drives the Refresh label). */
+    val liveRefreshing: StateFlow<Boolean> = _liveRefreshing.asStateFlow()
 
     fun toggleArtistListLayout() {
         val next = if (artistListLayout.value == ArtistListLayout.GRID) ArtistListLayout.LIST else ArtistListLayout.GRID

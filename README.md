@@ -12,6 +12,11 @@ STArchive Player is a native Android music player for the [ST Archive](https://s
 
 > Full overview: **[ABOUT.md](ABOUT.md)** · Upcoming work: **[FEATURES-ROADMAP.md](FEATURES-ROADMAP.md)**
 
+## What's new in 1.6.4
+
+- **Live now stops showing DJs who went offline** — a successful check that finds nobody streaming now clears the list instead of falling back to the previous roster. Refresh, and opening Live now in the car, both re-ask the server; a DJ no longer appears as "live" at the top of their folder once they stop.
+- **The Refresh button shows it is working** — it reads "…" while the request is in flight instead of looking inert.
+
 ## What's new in 1.6.3
 
 - **Fixes an instant crash on Android 15 and 16** — the app could close itself right after the splash screen, before the first list appeared. The media session asked the player which commands it supported, that question looped back into itself until the stack ran out, and the playback service died with it. Reproduced and fixed on an emulated Pixel 6 running both Android 15 and Android 16.

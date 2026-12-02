@@ -434,7 +434,9 @@ class MediaLibrarySessionCallback(
     private suspend fun loadChildren(parentId: String): List<MediaItem> = when (parentId) {
         ID_ROOT -> listOf(liveNowFolder(), artistsFolder(), favoritesFolder())
         ID_LIVE_NOW -> {
-            repository.loadLive()
+            // Browsing this folder is an explicit "who is live?" request, so always re-ask the
+            // server instead of trusting a cached roster that may be hours old.
+            repository.loadLive(forceRefresh = true)
             repository.liveArtists.value.map { it.toLiveMediaItem(repository) }
         }
         ID_ARTISTS -> {
@@ -496,8 +498,10 @@ class MediaLibrarySessionCallback(
      */
     private suspend fun liveEntryFor(artistId: String): Artist? {
         var roster = repository.liveArtists.value
-        if (roster.isEmpty()) {
-            serviceScope.launch { runCatching { repository.loadLive() } }
+        // Re-check when the cache is empty *or* older than the TTL: a stale non-empty roster
+        // otherwise pins a DJ as "live" in the car long after they stopped streaming.
+        if (roster.isEmpty() || repository.liveRosterAgeMs() > LIVE_ROSTER_TTL_MS) {
+            serviceScope.launch { runCatching { repository.loadLive(forceRefresh = true) } }
             roster = withTimeoutOrNull(LIVE_ROSTER_WAIT_MS) {
                 repository.liveArtists.first { it.isNotEmpty() }
             } ?: repository.liveArtists.value
@@ -611,6 +615,9 @@ class MediaLibrarySessionCallback(
 
         /** Bounded wait for a first-time live fetch while browsing an artist folder. */
         private const val LIVE_ROSTER_WAIT_MS = 2500L
+
+        /** How long a cached live roster is trusted while browsing an artist folder. */
+        private const val LIVE_ROSTER_TTL_MS = 60_000L
 
     }
 }

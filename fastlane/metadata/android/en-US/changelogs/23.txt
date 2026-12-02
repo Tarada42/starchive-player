@@ -1,0 +1,1 @@
+Live now no longer keeps DJs who have gone offline. Refresh asks the server again, and the list clears when nobody is streaming. Opening Live now in the car now re-checks too, and a DJ no longer shows as live in their folder after they stop.

@@ -181,6 +181,7 @@ fun AppNav(
     val favoriteTrackObjects by viewModel.favoriteTrackObjects.collectAsStateWithLifecycle()
     val recentSearches by viewModel.recentSearches.collectAsStateWithLifecycle()
     val liveArtists by viewModel.liveArtists.collectAsStateWithLifecycle()
+    val liveRefreshing by viewModel.liveRefreshing.collectAsStateWithLifecycle()
     val artistListLayout = viewModel.artistListLayout.collectAsStateWithLifecycle()
     val recentResumePoints by viewModel.recentResumePoints.collectAsStateWithLifecycle()
     var selectedArtist by remember { mutableStateOf<Artist?>(null) }
@@ -524,7 +525,7 @@ fun AppNav(
                         LaunchedEffect(Unit) { viewModel.loadLive(forceRefresh = true) }
                         LiveNowScreen(
                             liveArtists = liveArtists,
-                            isRefreshing = false,
+                            isRefreshing = liveRefreshing,
                             favoriteArtistIds = favoriteArtistIds,
                             onPlay = { artist ->
                                 liveQualityArtist = artist
