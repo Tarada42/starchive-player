@@ -12,6 +12,18 @@ STArchive Player is a native Android music player for the [ST Archive](https://s
 
 > Full overview: **[ABOUT.md](ABOUT.md)** · Upcoming work: **[FEATURES-ROADMAP.md](FEATURES-ROADMAP.md)**
 
+## What's new in 1.6.5
+
+- **Android Auto search** finds DJs, live ones first. Danish letters are folded, so typing
+  `aase` finds `Åse` and `ae` finds `Ærø`.
+- **Downloads tab** in the car: every set saved for offline listening, played from storage.
+- **Artist grid or list** — the car follows the List/Grid toggle on the phone's Artists screen.
+- **DJ sub-folders** — Live (when streaming), Latest, All sets and Downloads.
+- **Fixed:** opening a DJ stalled ~2.5 s whenever nobody was live; downloaded sets streamed from
+  the network instead of the saved file; a failed voice match stopped playback.
+- Voice search works where Google supports media commands; in Danish it is unavailable, which
+  is a Google limitation, not an app one.
+
 ## What's new in 1.6.4
 
 - **Live now stops showing DJs who went offline** — a successful check that finds nobody streaming now clears the list instead of falling back to the previous roster. Refresh, and opening Live now in the car, both re-ask the server; a DJ no longer appears as "live" at the top of their folder once they stop.

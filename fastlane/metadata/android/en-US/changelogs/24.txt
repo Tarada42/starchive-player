@@ -1,0 +1,1 @@
+Android Auto: search now folds Danish letters, so "aase" finds Åse and "ae" finds Ærø. Adds a Downloads tab, artist grid, DJ sub-folders and DJ search. Offline sets now play from storage, and browsing a DJ no longer stalls when nobody is live. Voice search works where Google supports it.

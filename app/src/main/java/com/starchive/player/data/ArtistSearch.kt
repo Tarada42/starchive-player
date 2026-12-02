@@ -19,9 +19,31 @@ import java.util.Locale
  */
 object ArtistSearch {
 
-    /** Normalise for comparison: lowercase, letters and digits only. */
-    private fun normalise(value: String): String =
-        value.lowercase(Locale.ROOT).filter { it.isLetterOrDigit() }
+    /**
+     * Normalise for comparison: lowercase, letters and digits only, with Danish (and Nordic)
+     * letters folded to their ASCII spelling — æ→ae, ø→oe, å→aa — so "aase" finds "Åse" and
+     * typing "ae" on a car keyboard finds "Ærø". Accented Latin letters lose the accent.
+     */
+    private fun normalise(value: String): String {
+        val folded = StringBuilder(value.length + 4)
+        for (ch in value.lowercase(Locale.ROOT)) {
+            when (ch) {
+                'æ' -> folded.append("ae")
+                'ø' -> folded.append("oe")
+                'å' -> folded.append("aa")
+                'ä', 'á', 'à', 'â', 'ã' -> folded.append('a')
+                'ö', 'ó', 'ò', 'ô', 'õ' -> folded.append('o')
+                'ü', 'ú', 'ù', 'û' -> folded.append('u')
+                'é', 'è', 'ê', 'ë' -> folded.append('e')
+                'í', 'ì', 'î', 'ï' -> folded.append('i')
+                'ñ' -> folded.append('n')
+                'ç' -> folded.append('c')
+                'ß' -> folded.append("ss")
+                else -> folded.append(ch)
+            }
+        }
+        return folded.filter { it.isLetterOrDigit() }.toString()
+    }
 
     /**
      * Rank [artists] for [query]. [liveIds] are the ids of DJs currently streaming; they sort

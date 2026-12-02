@@ -81,4 +81,27 @@ class ArtistSearchTest {
         val second = ArtistSearch.rank(roster, emptySet(), "b").map { it.id }
         assertEquals(first, second)
     }
+
+    @Test
+    fun `finds Danish DJs typed without their special letters`() {
+        val artists = listOf(dj("aase", "Åse Ørsted"), dj("bjorn", "Bjørn"))
+        val aase = ArtistSearch.rank(artists, emptySet(), "aase")
+        val bjorn = ArtistSearch.rank(artists, emptySet(), "bjorn")
+        assertEquals(listOf("aase"), aase.map { it.id })
+        assertEquals(listOf("bjorn"), bjorn.map { it.id })
+    }
+
+    @Test
+    fun `finds ASCII-named DJs typed with Danish letters`() {
+        val artists = listOf(dj("aase", "Aase"), dj("boegh", "Boegh"))
+        assertEquals(listOf("aase"), ArtistSearch.rank(artists, emptySet(), "åse").map { it.id })
+        assertEquals(listOf("boegh"), ArtistSearch.rank(artists, emptySet(), "bøgh").map { it.id })
+    }
+
+    @Test
+    fun `folds other accents and the german sharp s`() {
+        val artists = listOf(dj("rene", "René"), dj("strasse", "Straße"))
+        assertEquals(listOf("rene"), ArtistSearch.rank(artists, emptySet(), "rene").map { it.id })
+        assertEquals(listOf("strasse"), ArtistSearch.rank(artists, emptySet(), "strasse").map { it.id })
+    }
 }
