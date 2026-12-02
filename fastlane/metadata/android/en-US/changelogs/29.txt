@@ -1,0 +1,1 @@
+Fixes "Could not load your selection" in Android Auto when a live DJ had stopped streaming: a live item is now resolved from its id instead of the current live roster. Also resolves cached set items after the app restarts.

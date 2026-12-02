@@ -703,11 +703,26 @@ class MediaLibrarySessionCallback(
         else "%d:%02d".format(java.util.Locale.ROOT, minutes, seconds)
     }
 
+    /** Last resort: a media id that is itself a playable URL keeps working across restarts. */
+    private fun mediaItemFromUri(mediaId: String): MediaItem? {
+        val isUri = mediaId.startsWith("http://") || mediaId.startsWith("https://") || mediaId.startsWith("file://")
+        if (!isUri) return null
+        return MediaItem.Builder()
+            .setMediaId(mediaId)
+            .setUri(mediaId)
+            .setMediaMetadata(
+                MediaMetadata.Builder()
+                    .setIsBrowsable(false)
+                    .setIsPlayable(true)
+                    .build()
+            )
+            .build()
+    }
+
     private suspend fun resolveMediaItem(mediaId: String): MediaItem? = when {
         mediaId == ID_ROOT -> rootItem()
         mediaId == ID_DOWNLOADS -> downloadsFolder()
         mediaId == ID_LIVE_NOW -> liveNowFolder()
-        mediaId == ID_ARTISTS -> artistsFolder()
         mediaId == ID_FAVORITES -> favoritesFolder()
         mediaId.startsWith(ARTIST_FOLDER_PREFIX) && mediaId.contains(SUBFOLDER_SEPARATOR) -> {
             val rest = mediaId.removePrefix(ARTIST_FOLDER_PREFIX)
@@ -730,13 +745,18 @@ class MediaLibrarySessionCallback(
             repository.artists.value.find { it.id == artistId }?.toArtistFolderMediaItem()
         }
         mediaId.startsWith(LIVE_PREFIX) -> {
+            // Resolve from the id alone. Looking the DJ up in the live roster made this fail as
+            // soon as they stopped streaming, and Android Auto turns that into
+            // "Could not load your selection" while restoring or re-resolving the item.
             val artistId = mediaId.removePrefix(LIVE_PREFIX)
-            repository.loadLive()
-            repository.liveArtists.value.find { it.id == artistId }
-                ?.toLiveMediaItem(repository)
+            val artist = repository.liveArtists.value.find { it.id == artistId }
+                ?: repository.artists.value.find { it.id == artistId }
+                ?: Artist(artistId, artistId, null, null)
+            artist.toLiveMediaItem(repository)
         }
         else -> repository.trackById(mediaId)
             ?.let { track -> track.toDownloadMediaItem(downloads) ?: track.toArchiveMediaItem() }
+            ?: mediaItemFromUri(mediaId)
     }
 
     private fun rootItem(): MediaItem = folderMediaItem(ID_ROOT, "STArchive", artworkUri = null)
