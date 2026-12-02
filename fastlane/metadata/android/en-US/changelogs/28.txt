@@ -1,0 +1,1 @@
+The DJ list no longer re-sorts underneath you when the archive refreshes mid-scroll. Everything else is unchanged from 1.6.7.

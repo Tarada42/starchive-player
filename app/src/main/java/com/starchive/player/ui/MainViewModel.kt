@@ -50,18 +50,39 @@ class MainViewModel(private val repo: Repository) : ViewModel() {
         instead of sitting on Loading forever when the server is unreachable. */
     private val _artistsLoadError = MutableStateFlow<String?>(null)
 
+    /** Date each DJ was first seen with, so refreshes cannot reorder the list mid-scroll. */
+    private val sortDates = mutableMapOf<String, Long>()
+
+    private fun freezeDates(artists: List<Artist>, dates: Map<String, Long>) {
+        val ids = artists.mapTo(HashSet()) { it.id }
+        sortDates.keys.retainAll(ids)
+        artists.forEach { a ->
+            sortDates.getOrPut(a.id) { a.sourceDateMillis.takeIf { it > 0L } ?: dates[a.id] ?: 0L }
+        }
+    }
+
     /** Artists exposed with their avatars; loading state derived from emptiness. */
     val artists: StateFlow<UiState<List<Artist>>> = combine(
         combine(repo.artists, _artistSort, _sortAscending) { list, sort, asc -> Triple(list, sort, asc) },
         repo.latestDateByArtist,
     ) { (list, sort, asc), dates ->
+        freezeDates(list, dates)
         val sorted = when (sort) {
             ArtistSort.NAME -> if (asc) list.sortedBy { it.displayName.lowercase() }
                 else list.sortedByDescending { it.displayName.lowercase() }
             // By the source's own per-artist date (folder last-modified), falling back
             // to the persisted track-derived date. Default (asc=false) = newest first.
+            //
+            // The date for an artist changes between refreshes (their folder was modified),
+            // which used to re-sort the whole list under the user's finger mid-tap. Dates are
+            // therefore frozen on first sight of each DJ: an id keeps the date it was first
+            // seen with, and only genuinely new DJs are inserted by their own date.
             ArtistSort.DATE -> {
-                val keyed = list.sortedByDescending { a -> a.sourceDateMillis.takeIf { it > 0L } ?: dates[a.id] ?: 0L }
+                val keyed = list.sortedWith(
+                    compareByDescending<Artist> { a ->
+                        sortDates[a.id] ?: a.sourceDateMillis.takeIf { it > 0L } ?: dates[a.id] ?: 0L
+                    }.thenBy { it.displayName.lowercase(java.util.Locale.ROOT) }
+                )
                 if (asc) keyed.reversed() else keyed
             }
         }
