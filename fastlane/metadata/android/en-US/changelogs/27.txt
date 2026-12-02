@@ -1,0 +1,1 @@
+Fixes the month shown on the DJ info page, which read "M11" instead of "Nov". Everything else from 1.6.6 is unchanged: DJ profiles, Danish search folding and the car fixes.

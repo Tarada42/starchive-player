@@ -123,12 +123,13 @@ STArchive Player is a native Android music player for the [ST Archive](https://s
 
 <div align="center">
 
-<img src="docs/screenshots/screenshot-01.jpg" width="220" alt="Screenshot 1" />
-<img src="docs/screenshots/screenshot-02.jpg" width="220" alt="Screenshot 2" />
-<img src="docs/screenshots/screenshot-03.jpg" width="220" alt="Screenshot 3" />
-<img src="docs/screenshots/screenshot-04.jpg" width="220" alt="Screenshot 4" />
-<img src="docs/screenshots/screenshot-05.jpg" width="220" alt="Screenshot 5" />
-<img src="docs/screenshots/screenshot-06.jpg" width="220" alt="Screenshot 6" />
+<img src="docs/screenshots/screenshot-01.jpg" width="220" alt="DJ profile: live status, sets, followers, bio and links" />
+<img src="docs/screenshots/screenshot-02.jpg" width="220" alt="Browse: artist grid" />
+<img src="docs/screenshots/screenshot-03.jpg" width="220" alt="Browse: artist list with Continue listening" />
+<img src="docs/screenshots/screenshot-04.jpg" width="220" alt="Artist: live banner, continue, set list" />
+<img src="docs/screenshots/screenshot-05.jpg" width="220" alt="Live now: who is streaming on Twitch" />
+<img src="docs/screenshots/screenshot-06.jpg" width="220" alt="Search across artists and sets" />
+<img src="docs/screenshots/screenshot-07.jpg" width="220" alt="Now playing with skip, sleep timer and Up next" />
 
 </div>
 

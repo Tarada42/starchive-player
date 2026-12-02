@@ -615,7 +615,7 @@ private fun twitchHandle(profile: DjProfile, fallbackId: String): String {
 
 private fun shortDate(millis: Long): String {
     val dt = java.time.Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault())
-    return dt.format(DateTimeFormatter.ofPattern("d MMM", Locale.ROOT))
+    return dt.format(DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH))
 }
 
 private fun relativeDay(millis: Long): String {
@@ -719,7 +719,7 @@ private suspend fun fetchArchive(username: String): DjArchive = withContext(Disp
     DjArchive(
         sets = arr.length(),
         newestTitle = newest?.text("title")
-            ?: stamp?.format(DateTimeFormatter.ofPattern("d MMM yyyy — HH:mm", Locale.ROOT)),
+            ?: stamp?.format(DateTimeFormatter.ofPattern("d MMM yyyy — HH:mm", Locale.ENGLISH)),
         newestThumbUrl = newest?.text("thumbnailUrl") ?: newest?.text("pictureUrl"),
         newestSize = newest?.text("size"),
         newestDateMillis = stamp?.atZone(ZoneId.systemDefault())?.toInstant()?.toEpochMilli(),
