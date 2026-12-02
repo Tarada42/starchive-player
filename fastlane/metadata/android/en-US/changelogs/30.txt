@@ -1,0 +1,1 @@
+The artist grid adapts to the screen — two columns on a phone, three in tablet portrait, seven in landscape — and every tile now has the (i) DJ profile button. Names stay on one line instead of breaking mid-word.

@@ -194,7 +194,9 @@ fun ArtistListScreen(
             // row with a thumbnail on the left and the full artist name.
             if (layoutMode == ArtistListLayout.GRID) {
                 LazyVerticalGrid(
-                    columns = GridCells.Fixed(2),
+                    // Two columns on a phone, more as the window widens (tablets, unfolded
+                    // foldables): fixed 2 left a 1600 px screen with two enormous tiles.
+                    columns = GridCells.Adaptive(minSize = 172.dp),
                     state = gridState,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(16.dp),
@@ -206,6 +208,7 @@ fun ArtistListScreen(
                             artist = artist,
                             isFavorite = favoriteArtistIds.contains(artist.id),
                             onClick = { onArtistClick(artist) },
+                            onAboutArtist = { onAboutArtist(artist) },
                             onToggleFavorite = { onToggleFavorite(artist) },
                         )
                     }
@@ -228,6 +231,7 @@ private fun ArtistCard(
     artist: Artist,
     isFavorite: Boolean,
     onClick: () -> Unit,
+    onAboutArtist: () -> Unit,
     onToggleFavorite: () -> Unit,
 ) {
     Card(
@@ -253,19 +257,29 @@ private fun ArtistCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                    .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = artist.displayName,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 2,
+                    // One line: a two-line label breaks long DJ names mid-word
+                    // ("teknokat2 / 22"), which reads like a typo.
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                IconButton(onClick = onToggleFavorite) {
+                IconButton(onClick = onAboutArtist, modifier = Modifier.size(36.dp)) {
+                    Icon(
+                        imageVector = Icons.Filled.Info,
+                        contentDescription = "About this DJ",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+                IconButton(onClick = onToggleFavorite, modifier = Modifier.size(36.dp)) {
                     Icon(
                         imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
                         contentDescription = if (isFavorite) "Remove favorite" else "Add favorite",

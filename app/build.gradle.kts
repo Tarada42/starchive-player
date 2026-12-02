@@ -22,8 +22,8 @@ android {
         applicationId = "com.starchive.player"
         minSdk = 26
         targetSdk = 36
-        versionCode = 29
-        versionName = "1.6.9"
+        versionCode = 30
+        versionName = "1.6.10"
         vectorDrawables { useSupportLibrary = true }
     }
 

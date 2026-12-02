@@ -126,14 +126,15 @@ Captured on a Galaxy Tab S7 (1600 × 2560, Android 13), 1.6.9:
 <div align="center">
 
 <img src="docs/screenshots/tablet/tablet-01-profile.jpg" width="320" alt="DJ profile on a tablet" />
-<img src="docs/screenshots/tablet/tablet-02-grid.jpg" width="320" alt="Artist grid on a tablet" />
+<img src="docs/screenshots/tablet/tablet-02-grid.jpg" width="320" alt="Artist grid on a tablet: three adaptive columns, each with an (i) button" />
 <img src="docs/screenshots/tablet/tablet-05-player.jpg" width="320" alt="Now playing on a tablet" />
 
 </div>
 
-The profile sheet and the player both centre their content and work fine at tablet size. The
-artist grid still uses phone-sized tiles, so a 1600 px-wide screen fits only two huge columns —
-an adaptive column count is the obvious next improvement.
+The artist grid now adapts to the window — three columns in portrait and seven in landscape on
+this 1600 px tablet, two on a phone — and every tile carries the (i) profile button, so the DJ
+sheet is one tap away in either layout. Names are a single line with an ellipsis, so no more
+mid-word breaks like `teknokat2 / 22`.
 
 ---
 
