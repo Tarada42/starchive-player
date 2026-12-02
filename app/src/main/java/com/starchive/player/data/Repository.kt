@@ -118,17 +118,35 @@ class Repository(
      * live DJs are fetched in parallel and the roster re-emitted as they arrive.
      */
     suspend fun loadLive(forceRefresh: Boolean = false) {
-        if (!forceRefresh && _liveUsernames.value.isNotEmpty()) return
-        // A successful fetch is authoritative: an empty result means "nobody is live right now",
-        // so the roster must be cleared. Only a failed fetch (HTTP error, timeout, dead server)
-        // keeps the list we already had.
-        val usernames = scraper.fetchLiveUsernames().getOrNull() ?: return
+        val usernames = loadLiveRoster(forceRefresh) ?: return
+        refreshLiveAvatars(usernames)
+    }
+
+    /**
+     * Fetch the live roster only — one page request, no avatar lookups.
+     *
+     * Split out of [loadLive] because the car browses this folder inline on a single callback
+     * thread: waiting for a page per live DJ there would stall the whole browse tree.
+     *
+     * Returns the roster on success (possibly empty, which is authoritative: nobody is live),
+     * or null when the fetch failed, in which case the previous roster is kept.
+     */
+    suspend fun loadLiveRoster(forceRefresh: Boolean = false): List<String>? {
+        if (!forceRefresh && _liveUsernames.value.isNotEmpty()) return _liveUsernames.value
+        val usernames = scraper.fetchLiveUsernames().getOrNull() ?: return null
         _liveUsernames.value = usernames
         liveRosterFetchedAtMs = System.currentTimeMillis()
         refreshLiveArtists()
+        return usernames
+    }
 
-        // Fetch avatars for live DJs that don't have a fresh (>24h) cached one, in
-        // parallel. TTL keeps decapi load low across repeated tab openings.
+    /**
+     * Resolve Twitch avatars for the live DJs, in parallel. Callers that cannot afford to wait
+     * (the car's browse callback) launch this instead of awaiting it.
+     */
+    suspend fun refreshLiveAvatars(usernames: List<String> = _liveUsernames.value) {
+        if (usernames.isEmpty()) return
+        // TTL keeps decapi load low across repeated tab openings.
         val now = System.currentTimeMillis()
         coroutineScope {
             usernames

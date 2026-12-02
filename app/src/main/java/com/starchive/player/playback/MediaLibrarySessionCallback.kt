@@ -111,7 +111,9 @@ class MediaLibrarySessionCallback(
         query: String,
         params: MediaLibraryService.LibraryParams?,
     ): ListenableFuture<LibraryResult<Void>> = future {
-        val results = searchMediaItems(query)
+        // A failed artist fetch must still answer: an unanswered search makes the car spin until
+        // Android Auto times out, which reads as a frozen app.
+        val results = runCatching { searchMediaItems(query) }.getOrDefault(emptyList())
         session.notifySearchResultChanged(browser, query, results.size, params)
         LibraryResult.ofVoid()
     }
@@ -124,7 +126,7 @@ class MediaLibrarySessionCallback(
         pageSize: Int,
         params: MediaLibraryService.LibraryParams?,
     ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = future {
-        val all = searchMediaItems(query)
+        val all = runCatching { searchMediaItems(query) }.getOrDefault(emptyList())
         val from = (page.coerceAtLeast(0).toLong() * pageSize.toLong().coerceAtLeast(1L))
             .coerceAtMost(all.size.toLong()).toInt()
         val to = if (pageSize <= 0) all.size
@@ -144,7 +146,7 @@ class MediaLibrarySessionCallback(
         if (repository.liveRosterAgeMs() > LIVE_ROSTER_TTL_MS) {
             serviceScope.launch { runCatching { repository.loadLive(forceRefresh = true) } }
         }
-        val liveIds = repository.liveArtists.value.map { it.id.lowercase() }.toSet()
+        val liveIds = repository.liveArtists.value.map { it.id.lowercase(java.util.Locale.ROOT) }.toSet()
         return ArtistSearch.rank(repository.artists.value, liveIds, query)
             .map { artist -> artist.toSearchMediaItem(artist.id.lowercase() in liveIds) }
     }
@@ -179,6 +181,17 @@ class MediaLibrarySessionCallback(
         val resolved = resolveIncoming(mediaItems)
         val item = resolved.getOrNull(startIndex) ?: resolved.firstOrNull()
         if (item == null) {
+            // A request we could not resolve (typically a voice query that matched no DJ) must not
+            // wipe the queue: an empty playlist puts ExoPlayer into STATE_ENDED and silently stops
+            // whatever was playing. Keep the current queue instead.
+            val current = mediaSession.player
+            if (current.mediaItemCount > 0) {
+                return@future MediaSession.MediaItemsWithStartPosition(
+                    (0 until current.mediaItemCount).map { current.getMediaItemAt(it) },
+                    current.currentMediaItemIndex,
+                    current.currentPosition,
+                )
+            }
             return@future MediaSession.MediaItemsWithStartPosition(emptyList(), 0, startPositionMs)
         }
 
@@ -218,7 +231,8 @@ class MediaLibrarySessionCallback(
                 startPositionMs,
             )
         }
-        val items = tracks.map { it.toArchiveMediaItem() }
+        // Keep offline sets offline: the Downloads tab exists precisely for this queue.
+        val items = tracks.map { it.toDownloadMediaItem(downloads) ?: it.toArchiveMediaItem() }
         val index = tracks.indexOfFirst { it.id == mediaId }.coerceIn(0, items.size - 1)
         MediaSession.MediaItemsWithStartPosition(items, index, startPositionMs)
     }
@@ -422,7 +436,8 @@ class MediaLibrarySessionCallback(
         } ?: return
 
         val (tracks, trackId, positionMs) = resume
-        val items = tracks.map { it.toArchiveMediaItem() }
+        // Keep offline sets offline: the Downloads tab exists precisely for this queue.
+        val items = tracks.map { it.toDownloadMediaItem(downloads) ?: it.toArchiveMediaItem() }
         val index = tracks.indexOfFirst { it.id == trackId }.coerceAtLeast(0)
         player.setMediaItems(items, index, positionMs)
         player.prepare()
@@ -498,7 +513,7 @@ class MediaLibrarySessionCallback(
         if (repository.liveRosterAgeMs() > LIVE_ROSTER_TTL_MS) {
             runCatching { repository.loadLive(forceRefresh = true) }
         }
-        val liveIds = repository.liveArtists.value.map { it.id.lowercase() }.toSet()
+        val liveIds = repository.liveArtists.value.map { it.id.lowercase(java.util.Locale.ROOT) }.toSet()
         val best = ArtistSearch.rank(repository.artists.value, liveIds, query).firstOrNull()
             ?: return null
         return if (best.id.lowercase() in liveIds) {
@@ -525,9 +540,13 @@ class MediaLibrarySessionCallback(
                 .mapNotNull { it.toDownloadMediaItem(downloads) }
         }
         ID_LIVE_NOW -> {
-            // Browsing this folder is an explicit "who is live?" request, so always re-ask the
-            // server instead of trusting a cached roster that may be hours old.
-            repository.loadLive(forceRefresh = true)
+            // Browsing this folder is an explicit "who is live?" request, so re-ask the server.
+            // Only the roster page is awaited (bounded); avatars are resolved in the background
+            // because this runs on the single thread that serves every library callback.
+            withTimeoutOrNull(LIVE_BROWSE_WAIT_MS) {
+                repository.loadLiveRoster(forceRefresh = true)
+            }
+            serviceScope.launch { runCatching { repository.refreshLiveAvatars() } }
             repository.liveArtists.value.map { it.toLiveMediaItem(repository) }
         }
         ID_ARTISTS -> {
@@ -576,16 +595,25 @@ class MediaLibrarySessionCallback(
      * and wait briefly for it; a slow or dead live server just means no live row this time.
      */
     private suspend fun liveEntryFor(artistId: String): Artist? {
-        var roster = repository.liveArtists.value
-        // Re-check when the cache is empty *or* older than the TTL: a stale non-empty roster
-        // otherwise pins a DJ as "live" in the car long after they stopped streaming.
-        if (roster.isEmpty() || repository.liveRosterAgeMs() > LIVE_ROSTER_TTL_MS) {
-            serviceScope.launch { runCatching { repository.loadLive(forceRefresh = true) } }
-            roster = withTimeoutOrNull(LIVE_ROSTER_WAIT_MS) {
-                repository.liveArtists.first { it.isNotEmpty() }
-            } ?: repository.liveArtists.value
+        val roster = repository.liveArtists.value
+        val stale = repository.liveRosterAgeMs() > LIVE_ROSTER_TTL_MS
+        if (stale) {
+            if (repository.liveRosterAgeMs() == Long.MAX_VALUE) {
+                // Never fetched this session: this is the one case worth waiting for, because the
+                // answer does not exist yet.
+                serviceScope.launch { runCatching { repository.loadLive(forceRefresh = true) } }
+                withTimeoutOrNull(LIVE_ROSTER_WAIT_MS) {
+                    repository.liveArtists.first { repository.liveRosterAgeMs() != Long.MAX_VALUE }
+                }
+            } else {
+                // Fetched before: refresh in the background and answer from cache. Waiting here
+                // would cost the full timeout every time nobody is streaming, since an empty
+                // roster is authoritative and never becomes non-empty.
+                serviceScope.launch { runCatching { repository.loadLive(forceRefresh = true) } }
+            }
         }
-        return roster.firstOrNull { it.id.equals(artistId, ignoreCase = true) }
+        return repository.liveArtists.value
+            .firstOrNull { it.id.equals(artistId, ignoreCase = true) }
     }
 
     /**
@@ -600,7 +628,11 @@ class MediaLibrarySessionCallback(
         repository.loadArtists()
         val artist = repository.artists.value.find { it.id == artistId }
             ?: Artist(artistId, artistId.replace('_', ' '), null, null)
-        val allSets = repository.tracks(artist).sortedByDescending { it.dateMillis }
+        // Latest/All need the network; Downloads and Live do not, so a failure here degrades
+        // rather than blanking the folder.
+        val allSets = runCatching { repository.tracks(artist) }
+            .getOrDefault(emptyList())
+            .sortedByDescending { it.dateMillis }
 
         // Resume marker: the set this DJ was last left part-way through, if any.
         val positions = runCatching { repository.artistPositions.first() }.getOrDefault(emptyMap())
@@ -667,12 +699,13 @@ class MediaLibrarySessionCallback(
         val hours = totalSeconds / 3600
         val minutes = (totalSeconds % 3600) / 60
         val seconds = totalSeconds % 60
-        return if (hours > 0) "%d:%02d:%02d".format(hours, minutes, seconds)
-        else "%d:%02d".format(minutes, seconds)
+        return if (hours > 0) "%d:%02d:%02d".format(java.util.Locale.ROOT, hours, minutes, seconds)
+        else "%d:%02d".format(java.util.Locale.ROOT, minutes, seconds)
     }
 
     private suspend fun resolveMediaItem(mediaId: String): MediaItem? = when {
         mediaId == ID_ROOT -> rootItem()
+        mediaId == ID_DOWNLOADS -> downloadsFolder()
         mediaId == ID_LIVE_NOW -> liveNowFolder()
         mediaId == ID_ARTISTS -> artistsFolder()
         mediaId == ID_FAVORITES -> favoritesFolder()
@@ -681,12 +714,16 @@ class MediaLibrarySessionCallback(
             val artistId = rest.substringBefore(SUBFOLDER_SEPARATOR)
             val artist = repository.artists.value.find { it.id == artistId }
             when {
-                rest.endsWith(LATEST_SUFFIX) -> subFolderItem(rest, LATEST_SUFFIX, "Latest", "$LATEST_SET_COUNT newest sets")
-                rest.endsWith(ALL_SUFFIX) -> subFolderItem(rest, ALL_SUFFIX, "All sets", "All sets")
-                rest.endsWith(DOWNLOADS_SUFFIX) -> subFolderItem(rest, DOWNLOADS_SUFFIX, "Downloads", "Offline sets")
+                rest.endsWith(LATEST_SUFFIX) ->
+                    subFolderItem(rest.removeSuffix(LATEST_SUFFIX), LATEST_SUFFIX, "Latest", "$LATEST_SET_COUNT newest sets")
+                rest.endsWith(ALL_SUFFIX) ->
+                    subFolderItem(rest.removeSuffix(ALL_SUFFIX), ALL_SUFFIX, "All sets", "All sets")
+                rest.endsWith(DOWNLOADS_SUFFIX) ->
+                    subFolderItem(rest.removeSuffix(DOWNLOADS_SUFFIX), DOWNLOADS_SUFFIX, "Downloads", "Offline sets")
                 else -> artist?.toArtistFolderMediaItem()
             }
         }
+        mediaId == ID_ARTISTS -> artistsFolderForPreference()
         mediaId.startsWith(ARTIST_FOLDER_PREFIX) -> {
             val artistId = mediaId.removePrefix(ARTIST_FOLDER_PREFIX)
             repository.loadArtists()
@@ -875,6 +912,9 @@ class MediaLibrarySessionCallback(
 
         /** How many sets "Latest" lists. */
         private const val LATEST_SET_COUNT = 5
+
+        /** Upper bound the browse callback will wait for the live roster page. */
+        private const val LIVE_BROWSE_WAIT_MS = 2_000L
 
     }
 }

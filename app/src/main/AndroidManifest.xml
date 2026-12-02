@@ -68,8 +68,10 @@
                      action; the media3 actions alone are not always enough for discovery. -->
                 <action android:name="android.media.browse.MediaBrowserService" />
                 <!-- Voice: "Hey Google, play <DJ> on STArchive" arrives as this action, and
-                     media3 hands the query to the session as requestMetadata.searchQuery. -->
+                     media3 hands the query to the session as requestMetadata.searchQuery.
+                     CATEGORY_DEFAULT is required for the implicit intent to resolve at all. -->
                 <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
+                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </service>
 
