@@ -12,6 +12,42 @@ STArchive Player is a native Android music player for the [ST Archive](https://s
 
 > Full overview: **[ABOUT.md](ABOUT.md)** · Upcoming work: **[FEATURES-ROADMAP.md](FEATURES-ROADMAP.md)**
 
+## What's new in 1.6.10
+
+- **The artist grid fits the screen** — two columns on a phone, three in tablet portrait, six in
+  landscape, instead of the fixed two that left a tablet with enormous tiles.
+- **Every grid tile has the (i) button**, so the DJ profile is one tap away in grid as well as list.
+- Tile names stay on one line with an ellipsis — no more `teknokat2 / 22` mid-word breaks.
+
+## What's new in 1.6.9
+
+- **DJ profile sheet** — the (i) button now opens a real profile: artwork header, **LIVE** badge
+  with the stream title and viewer count, sets and followers, the newest set with its size and age,
+  the bio, and working social links.
+- **Fixed "Could not load your selection"** in Android Auto — a live item was resolved by looking
+  the DJ up in the current live roster, so it failed as soon as they stopped streaming or the head
+  unit reconnected. Live items now resolve from their own id, and cached sets survive a restart.
+
+## What's new in 1.6.8
+
+- **The DJ list no longer re-sorts under your finger** when the archive refreshes mid-scroll.
+
+## What's new in 1.6.7
+
+- Fixed "Latest" reading `M11` instead of `Nov` on the DJ profile (root-locale month names).
+
+## Testing builds
+
+Closed testing (this is the one that leads to production — Google needs **12 testers opted in for
+14 consecutive days** before a personal account can publish):
+
+**https://play.google.com/apps/testing/com.starchive.player**
+
+Sign in with the Google account that was added to the track, tap *Become a tester*, then *Install*.
+Updates arrive automatically afterwards. That link serves the newest **approved** release; a build
+that is still in review is only available through internal app sharing, which is per-upload and
+expires.
+
 ## What's new in 1.6.5
 
 - **Android Auto search** finds DJs, live ones first. Danish letters are folded, so typing
