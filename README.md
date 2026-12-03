@@ -125,16 +125,18 @@ Captured on a Galaxy Tab S7 (1600 × 2560, Android 13), 1.6.9:
 
 <div align="center">
 
-<img src="docs/screenshots/tablet/tablet-01-profile.jpg" width="320" alt="DJ profile on a tablet" />
-<img src="docs/screenshots/tablet/tablet-02-grid.jpg" width="320" alt="Artist grid on a tablet: three adaptive columns, each with an (i) button" />
-<img src="docs/screenshots/tablet/tablet-05-player.jpg" width="320" alt="Now playing on a tablet" />
+<img src="docs/screenshots/tablet/tablet-01-profile-live.jpg" width="400" alt="DJ profile on a tablet while the DJ is live" />
+<img src="docs/screenshots/tablet/tablet-02-profile.jpg" width="400" alt="DJ profile on a tablet at rest" />
+
+<img src="docs/screenshots/tablet/tablet-03-grid.jpg" width="400" alt="Artist grid on a tablet: six adaptive columns, each with an (i) button" />
+<img src="docs/screenshots/tablet/tablet-06-player.jpg" width="400" alt="Now playing on a tablet" />
 
 </div>
 
-The artist grid now adapts to the window — three columns in portrait and seven in landscape on
-this 1600 px tablet, two on a phone — and every tile carries the (i) profile button, so the DJ
-sheet is one tap away in either layout. Names are a single line with an ellipsis, so no more
-mid-word breaks like `teknokat2 / 22`.
+All six were captured on a Galaxy Tab S7 (Android 13, 1600 × 2560) running 1.6.10, landscape.
+The grid adapts to the window — six columns here, three in portrait, two on a phone — and every
+tile carries the (i) profile button, so the DJ sheet above is one tap away from the grid as well
+as from the list.
 
 ---
 
